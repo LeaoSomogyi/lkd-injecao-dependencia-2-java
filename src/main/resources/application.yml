@@ -1,0 +1,56 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: lkd-injecao-dependencia-2-java
+  main:
+    # Peça 5: o "ValidateOnBuild" do Spring é o próprio refresh do contexto. Dependência circular
+    # entre beans é recusada no startup (padrão desde o Boot 2.6; aqui fica explícito de propósito).
+    # Observação: ciclo por CONSTRUTOR falha sempre, com ou sem esta flag; ela governa os ciclos por
+    # campo/setter, que o Spring conseguiria "remendar" com referências antecipadas.
+    allow-circular-references: false
+  # Spring Boot 4: as propriedades de conexão saíram de spring.data.mongodb.* e foram para spring.mongodb.*
+  mongodb:
+    uri: ${MONGODB_URI:mongodb://localhost:27017/lkd}
+  data:
+    mongodb:
+      # O schema é o mesmo para Java e .NET: nenhum dos apps cria índices sozinho.
+      auto-index-creation: false
+  mvc:
+    problemdetails:
+      enabled: true
+
+# Swagger/OpenAPI (padrão da série): mesmas rotas do repo .NET, habilitado sempre.
+springdoc:
+  api-docs:
+    path: /openapi/v1.json
+  swagger-ui:
+    path: /swagger
+  # Sem isto as respostas aparecem como "*/*" no documento (os controllers não declaram "produces").
+  default-produces-media-type: application/json
+
+app:
+  # Chave exigida em POST/PUT/DELETE (header X-Api-Key). Sobrescreva com a env APP_API_KEY.
+  api-key: ${APP_API_KEY:lkd-demo-key}
+  pricing:
+    black-friday:
+      # Peça 6: @ConditionalOnProperty(prefix = "app.pricing.black-friday", name = "enabled", havingValue = "true").
+      # Ligada por padrão; no Docker vem de APP_PRICING_BLACK_FRIDAY_ENABLED (o compose traduz BLACK_FRIDAY_ENABLED).
+      # O placeholder explícito evita depender do relaxed binding de env var com hífen ("black-friday"):
+      # a regra canônica do Boot REMOVE o hífen (APP_PRICING_BLACKFRIDAY_ENABLED).
+      # Se a chave não existir (ex.: ApplicationContextRunner nos testes), a política NÃO é registrada.
+      enabled: ${APP_PRICING_BLACK_FRIDAY_ENABLED:true}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+logging:
+  pattern:
+    # %X{correlationId} lê o MDC preenchido pelo CorrelationIdFilter
+    console: "%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} %5p [%X{correlationId:--}] %-45.45logger{44} : %m%n"
+  level:
+    root: INFO
