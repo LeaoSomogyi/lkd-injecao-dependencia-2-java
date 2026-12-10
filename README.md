@@ -475,16 +475,28 @@ docker compose --profile perf run --rm k6
 
 ### Resultados
 
-_(preenchido após a validação local)_
+Medido em 10/12/2026 num Apple M5 (10 núcleos, 16 GB), macOS 27.2.1, Docker 29.9.3 (VM com ~8 GB), Java 25.0.5 / Spring Boot 4.2.0, MongoDB 8.3.17, k6 2.4.0, notebook na tomada.
+
+**Rodada fria e rodada quente** (uma medição de cada, no mesmo container, banco zerado antes da fria; latências em ms; `req/s` é por endpoint):
 
 | Cenário | Endpoint | avg | p50 | p95 | p99 | req/s |
 |---|---|---|---|---|---|---|
-| Frio | `GET /api/products/{id}` | | | | | |
-| Frio | `GET /api/products/{id}/price` | | | | | |
-| Frio | `GET /api/di/lifetimes` | | | | | |
-| Quente | `GET /api/products/{id}` | | | | | |
-| Quente | `GET /api/products/{id}/price` | | | | | |
-| Quente | `GET /api/di/lifetimes` | | | | | |
+| Frio | `GET /api/products/{id}` | 10,01 | 2,32 | 75,66 | 87,53 | 1.665 |
+| Frio | `GET /api/products/{id}/price` | 10,39 | 2,32 | 75,86 | 87,24 | 1.665 |
+| Frio | `GET /api/di/lifetimes` | 7,40 | 1,41 | 71,36 | 84,05 | 1.665 |
+| Quente | `GET /api/products/{id}` | 3,01 | 1,10 | 5,12 | 58,40 | 5.875 |
+| Quente | `GET /api/products/{id}/price` | 3,15 | 1,11 | 5,99 | 59,34 | 5.875 |
+| Quente | `GET /api/di/lifetimes` | 2,24 | 0,75 | 3,40 | 56,14 | 5.875 |
+
+Na rodada fria, 2 requisições falharam: são o `/health` do setup esperando o app subir, fora da carga (todos os checks passaram). Essa espera entra no tempo total do k6, então o `req/s` frio fica um pouco subestimado.
+
+**Número usado no [artigo da série](https://github.com/LeaoSomogyi/lkd-java-vs-net-posts/tree/main/posts/02-injecao-dependencia)** (carga inteira, os 3 endpoints juntos): mediana das rodadas 2 a 5 (a 1ª é warmup e foi descartada), com o banco zerado entre rodadas, medida em 07/12/2026.
+
+| req/s | p50 | p95 | p99 | req/s (mín–máx) | p99 (mín–máx) |
+|---|---|---|---|---|---|
+| 5.888 | 1,68 ms | 72,58 ms | 84,53 ms | 5.637–6.231 | 83,99–84,95 ms |
+
+> Nesta medição, a carga inteira fez 4.996 req/s na rodada fria e 17.626 req/s na quente. O número do artigo fica mais perto da rodada **fria**.
 
 ---
 
